@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Staff Portal - Palace Warkop</title>
+  <!-- Bootstrap 5 CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- SheetJS (Excel .xlsx Export) & html2pdf (PDF Export) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    :root {
+      --primary-navy: #0d1b2a;
+      --bg-dash: #f4f6fa;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-dash);
+      color: #1e293b;
+    }
+    .login-container {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      background: white;
+      border-radius: 28px;
+      padding: 36px 30px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.06);
+    }
+    .navbar-staff {
+      background: var(--primary-navy);
+      color: white;
+      border-radius: 0 0 24px 24px;
+      padding: 16px 24px;
+    }
+    .stat-card {
+      background: white;
+      border-radius: 20px;
+      padding: 18px;
+      border: none;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+    }
+    .order-card {
+      background: white;
+      border-radius: 20px;
+      border: 1px solid #e9ecef;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+    }
+    .filter-btn-pill {
+      border-radius: 50px;
+      padding: 6px 16px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .staff-tab-pill {
+      padding: 10px 20px;
+      border-radius: 50px;
+      font-weight: 600;
+      color: #64748b;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .staff-tab-pill.active {
+      background: var(--primary-navy);
+      color: white;
+    }
+    .live-indicator {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      background-color: #10b981;
+      border-radius: 50%;
+      margin-right: 6px;
+      animation: pulse-green 1.6s infinite;
+    }
+    @keyframes pulse-green {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= 1. HALAMAN LOGIN ================= -->
+  <div id="loginSection" class="login-container">
+    <div class="login-card">
+      <div class="text-center mb-4">
+        <div class="badge bg-dark rounded-circle p-3 mb-2" style="font-size: 28px;">
+          <i class="bi bi-cup-hot-fill"></i>
+        </div>
+        <h4 class="fw-bold mb-0">Palace Warkop</h4>
+        <small class="text-muted">Staff & Cashier Portal</small>
+      </div>
+
+      <div id="loginAlert" class="alert alert-danger py-2 small d-none"></div>
+
+      <form id="formLogin" onsubmit="handleLogin(event)">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted">Username</label>
+          <input type="text" id="username" class="form-control bg-light border-0 py-2" placeholder="admin / kasir" required>
+        </div>
+        <div class="mb-4">
+          <label class="form-label small fw-semibold text-muted">Password</label>
+          <input type="password" id="password" class="form-control bg-light border-0 py-2" placeholder="••••••••" required>
+        </div>
+        <button type="submit" id="btnLogin" class="btn btn-dark w-100 rounded-pill py-3 fw-bold shadow">
+          Masuk Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= 2. DASHBOARD STAF ================= -->
+  <div id="dashboardSection" style="display: none;">
+    <!-- Top Nav -->
+    <nav class="navbar-staff d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <h5 class="fw-bold mb-0 text-white">Palace Warkop POS</h5>
+          <span class="badge bg-success-subtle text-success border border-success rounded-pill px-2 py-1" style="font-size: 11px;">
+            <span class="live-indicator"></span>LIVE
+          </span>
+        </div>
+        <small class="text-white-50"><span id="staffNameDisplay">-</span> (<span id="staffRoleDisplay">-</span>)</small>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-sm btn-outline-warning rounded-pill px-3" onclick="testAudio()">
+          <i class="bi bi-volume-up-fill me-1"></i> Tes Bel
+        </button>
+        <button class="btn btn-sm btn-danger rounded-pill px-3" onclick="logout()">
+          <i class="bi bi-box-arrow-right"></i> Keluar
+        </button>
+      </div>
+    </nav>
+
+    <!-- Navigasi Menu Tabs -->
+    <div class="container px-3 mb-4">
+      <div class="d-flex gap-2 overflow-x-auto pb-2">
+        <div class="staff-tab-pill active" id="tabLiveOrders" onclick="switchTab('orders')">
+          <i class="bi bi-bell-fill me-1"></i> Pesanan Masuk
+        </div>
+        <div class="staff-tab-pill" id="tabMenuMgmt" onclick="switchTab('menu')">
+          <i class="bi bi-card-checklist me-1"></i> Kelola Menu
+        </div>
+        <div class="staff-tab-pill" id="tabReports" onclick="switchTab('reports')">
+          <i class="bi bi-bar-chart-fill me-1"></i> Rekapan Penjualan
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= KONTEN 1: PESANAN MASUK ================= -->
+    <div class="container px-3 pb-5" id="sectionOrders">
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-md-4">
+          <div class="stat-card">
+            <div class="text-muted small fw-semibold mb-1">Total Penjualan Hari Ini</div>
+            <h3 class="fw-bold text-success mb-0" id="statTotalSales">Rp 0</h3>
+          </div>
+        </div>
+        <div class="col-6 col-md-4">
+          <div class="stat-card">
+            <div class="text-muted small fw-semibold mb-1">Pesanan Hari Ini</div>
+            <h3 class="fw-bold text-dark mb-0" id="statTotalOrders">0</h3>
+          </div>
+        </div>
+        <div class="col-6 col-md-4">
+          <div class="stat-card">
+            <div class="text-muted small fw-semibold mb-1">Verifikasi QRIS</div>
+            <h3 class="fw-bold text-warning mb-0" id="statPendingQRIS">0</h3>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex gap-2">
+          <button class="btn btn-dark filter-btn-pill" onclick="filterStatus('Semua', this)">Semua</button>
+          <button class="btn btn-outline-secondary filter-btn-pill" onclick="filterStatus('Baru', this)">Baru</button>
+          <button class="btn btn-outline-secondary filter-btn-pill" onclick="filterStatus('Selesai', this)">Selesai</button>
+        </div>
+        <small class="text-muted"><i class="bi bi-check2-circle text-success"></i> Auto-refresh 5 detik</small>
+      </div>
+
+      <div id="ordersContainer"></div>
+    </div>
+
+    <!-- ================= KONTEN 2: KELOLA MENU ================= -->
+    <div class="container px-3 pb-5" id="sectionMenu" style="display: none;">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Daftar Menu & Ketersediaan</h5>
+        <button class="btn btn-dark rounded-pill px-3 btn-sm" onclick="openAddMenuModal()">
+          <i class="bi bi-plus-lg me-1"></i> Tambah Menu Baru
+        </button>
+      </div>
+
+      <div class="card border-0 rounded-4 shadow-sm p-3">
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>Menu</th>
+                <th>Kategori</th>
+                <th>Harga</th>
+                <th>Status Ketersediaan</th>
+              </tr>
+            </thead>
+            <tbody id="menuTableBody">
+              <tr><td colspan="4" class="text-center py-4">Memuat data menu...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= KONTEN 3: REKAPAN PENJUALAN (DOWNLOAD PDF & EXCEL) ================= -->
+    <div class="container px-3 pb-5" id="sectionReports" style="display: none;">
+      <div class="card border-0 rounded-4 shadow-sm p-3 mb-4">
+        <h5 class="fw-bold mb-3">Filter & Unduh Rekapan Penjualan</h5>
+        <div class="row g-2 align-items-center mb-3">
+          <div class="col-6 col-md-3">
+            <select id="reportTypeSelect" class="form-select form-select-sm rounded-pill" onchange="toggleReportInput()">
+              <option value="daily">Laporan Harian</option>
+              <option value="monthly">Laporan Bulanan</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-4" id="dailyInputCol">
+            <input type="date" id="reportDailyDate" class="form-control form-control-sm rounded-pill">
+          </div>
+          <div class="col-6 col-md-4" id="monthlyInputCol" style="display: none;">
+            <input type="month" id="reportMonthlyDate" class="form-control form-control-sm rounded-pill">
+          </div>
+          <div class="col-12 col-md-5">
+            <button class="btn btn-dark btn-sm rounded-pill w-100" onclick="loadSalesReport()">
+              <i class="bi bi-search me-1"></i> Tampilkan Rekapan
+            </button>
+          </div>
+        </div>
+
+        <!-- Tombol Unduh File -->
+        <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+          <button class="btn btn-sm btn-success rounded-pill px-3 fw-semibold" onclick="downloadExcelReport()">
+            <i class="bi bi-file-earmark-excel-fill me-1"></i> Unduh File Excel (.xlsx)
+          </button>
+          <button class="btn btn-sm btn-danger rounded-pill px-3 fw-semibold" onclick="downloadPDFReport()">
+            <i class="bi bi-file-earmark-pdf-fill me-1"></i> Unduh File PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Area Tampilan Laporan untuk Dicetak ke PDF -->
+      <div id="printableReportArea">
+        <div class="row g-3 mb-4">
+          <div class="col-12 col-md-4">
+            <div class="stat-card">
+              <div class="text-muted small fw-semibold mb-1">Total Omzet Lunas</div>
+              <h3 class="fw-bold text-success mb-0" id="reportOmzet">Rp 0</h3>
+            </div>
+          </div>
+          <div class="col-6 col-md-4">
+            <div class="stat-card">
+              <div class="text-muted small fw-semibold mb-1">Omzet Tunai (Cash)</div>
+              <h4 class="fw-bold text-dark mb-0" id="reportCash">Rp 0</h4>
+            </div>
+          </div>
+          <div class="col-6 col-md-4">
+            <div class="stat-card">
+              <div class="text-muted small fw-semibold mb-1">Omzet QRIS</div>
+              <h4 class="fw-bold text-primary mb-0" id="reportQRIS">Rp 0</h4>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Menu Terlaris -->
+        <div class="card border-0 rounded-4 shadow-sm p-3 mb-4">
+          <h6 class="fw-bold mb-3"><i class="bi bi-trophy-fill text-warning me-1"></i> 10 Menu Paling Laku</h6>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Nama Menu</th>
+                  <th class="text-center">Jumlah Terjual</th>
+                  <th class="text-end">Total Omzet</th>
+                </tr>
+              </thead>
+              <tbody id="topProductsTable">
+                <tr><td colspan="3" class="text-center text-muted">Belum ada data rekapan.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tabel Rincian Transaksi -->
+        <div class="card border-0 rounded-4 shadow-sm p-3 mb-4">
+          <h6 class="fw-bold mb-3"><i class="bi bi-receipt me-1"></i> Rincian Pesanan Masuk</h6>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>ID Pesanan</th>
+                  <th>Tanggal</th>
+                  <th>Meja / Pemesan</th>
+                  <th>Metode</th>
+                  <th>Status</th>
+                  <th class="text-end">Total</th>
+                </tr>
+              </thead>
+              <tbody id="reportOrdersTable">
+                <tr><td colspan="6" class="text-center text-muted">Belum ada data transaksi.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL TAMBAH MENU (UPLOAD FOTO LANGSUNG) ================= -->
+  <div class="modal fade" id="addMenuModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 rounded-4 shadow">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="fw-bold">Tambah Menu Baru</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="formAddMenu" onsubmit="submitNewMenu(event)">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Nama Menu</label>
+              <input type="text" id="newMenuName" class="form-control form-control-sm rounded-3" placeholder="Contoh: Kopi Susu Aren" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Kategori</label>
+              <select id="newMenuCat" class="form-select form-select-sm rounded-3">
+                <option value="Kopi">Kopi</option>
+                <option value="Non-Kopi">Non-Kopi</option>
+                <option value="Makanan">Makanan</option>
+                <option value="Snack">Snack</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Harga Jual (Rp)</label>
+              <input type="number" id="newMenuPrice" class="form-control form-control-sm rounded-3" placeholder="15000" required>
+            </div>
+            <!-- Input Foto Menu (Kamera / File Gambar) -->
+            <div class="mb-3">
+              <label class="form-label small fw-semibold"><i class="bi bi-camera-fill me-1 text-primary"></i> Foto Menu (Pilih File / Kamera)</label>
+              <input type="file" id="newMenuPhotoFile" class="form-control form-control-sm rounded-3" accept="image/*" onchange="previewNewMenuImage(this)">
+              <div id="newMenuPreviewBox" class="mt-2 text-center" style="display: none;">
+                <img id="newMenuPreviewImg" src="" class="img-thumbnail rounded-3" style="max-height: 130px; object-fit: cover;">
+                <div class="small text-success mt-1"><i class="bi bi-check-circle"></i> Foto siap diunggah ke Google Drive</div>
+              </div>
+            </div>
+            <button type="submit" id="btnSaveMenu" class="btn btn-dark w-100 rounded-pill py-2 fw-bold">
+              Simpan & Unggah Menu
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL BUKTI PEMBAYARAN CUSTOMER ================= -->
+  <div class="modal fade" id="buktiModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 rounded-4 shadow text-center p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold mb-0">Bukti Pembayaran Pelanggan</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div id="buktiModalContent">
+          <!-- Gambar / Keterangan akan diisi via Javascript -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let rawOrders = [];
+    let currentReportData = null;
+    let knownOrderIds = new Set();
+    let pollInterval = null;
+    let audioContext = null;
+    let activeFilter = 'Semua';
+    let newMenuPhotoBase64 = null;
+
+    window.onload = function() {
+      const today = new Date().toISOString().substring(0, 10);
+      document.getElementById('reportDailyDate').value = today;
+      document.getElementById('reportMonthlyDate').value = today.substring(0, 7);
+
+      const savedUser = sessionStorage.getItem('palace_staff');
+      if (savedUser) {
+        initDashboard(JSON.parse(savedUser));
+      }
+    };
+
+    function playOrderChime() {
+      try {
+        if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioContext.state === 'suspended') audioContext.resume();
+
+        const now = audioContext.currentTime;
+        const osc1 = audioContext.createOscillator();
+        const gain1 = audioContext.createGain();
+        osc1.frequency.setValueAtTime(880, now);
+        gain1.gain.setValueAtTime(0.3, now);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+        osc1.connect(gain1);
+        gain1.connect(audioContext.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.5);
+
+        const osc2 = audioContext.createOscillator();
+        const gain2 = audioContext.createGain();
+        osc2.frequency.setValueAtTime(1318.5, now + 0.15);
+        gain2.gain.setValueAtTime(0.35, now + 0.15);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+        osc2.connect(gain2);
+        gain2.connect(audioContext.destination);
+        osc2.start(now + 0.15);
+        osc2.stop(now + 0.85);
+      } catch (e) {}
+    }
+
+    function testAudio() { playOrderChime(); }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.staff-tab-pill').forEach(el => el.classList.remove('active'));
+      document.getElementById('sectionOrders').style.display = 'none';
+      document.getElementById('sectionMenu').style.display = 'none';
+      document.getElementById('sectionReports').style.display = 'none';
+
+      if (tab === 'orders') {
+        document.getElementById('tabLiveOrders').classList.add('active');
+        document.getElementById('sectionOrders').style.display = 'block';
+      } else if (tab === 'menu') {
+        document.getElementById('tabMenuMgmt').classList.add('active');
+        document.getElementById('sectionMenu').style.display = 'block';
+        loadStaffMenus();
+      } else if (tab === 'reports') {
+        document.getElementById('tabReports').classList.add('active');
+        document.getElementById('sectionReports').style.display = 'block';
+        loadSalesReport();
+      }
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const u = document.getElementById('username').value;
+      const p = document.getElementById('password').value;
+      const btn = document.getElementById('btnLogin');
+      btn.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false;
+          if (res.success) {
+            sessionStorage.setItem('palace_staff', JSON.stringify(res.user));
+            initDashboard(res.user);
+          } else {
+            alert(res.message);
+          }
+        })
+        .staffLogin(u, p);
+    }
+
+    function initDashboard(user) {
+      document.getElementById('loginSection').style.display = 'none';
+      document.getElementById('dashboardSection').style.display = 'block';
+      document.getElementById('staffNameDisplay').innerText = user.nama_staff;
+      document.getElementById('staffRoleDisplay').innerText = user.role;
+      fetchOrdersData();
+      pollInterval = setInterval(fetchOrdersData, 5000);
+    }
+
+    function logout() {
+      sessionStorage.removeItem('palace_staff');
+      if (pollInterval) clearInterval(pollInterval);
+      document.getElementById('dashboardSection').style.display = 'none';
+      document.getElementById('loginSection').style.display = 'flex';
+    }
+
+    function fetchOrdersData() {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) {
+            const incoming = res.orders || [];
+            let isNew = false;
+            incoming.forEach(o => {
+              if (!knownOrderIds.has(o.order_id) && o.status_pesanan === 'Baru') isNew = true;
+              knownOrderIds.add(o.order_id);
+            });
+
+            if (isNew) playOrderChime();
+
+            rawOrders = incoming;
+            document.getElementById('statTotalSales').innerText = 'Rp ' + Number(res.summary.totalToday).toLocaleString('id-ID');
+            document.getElementById('statTotalOrders').innerText = res.summary.countToday;
+            document.getElementById('statPendingQRIS').innerText = res.summary.pendingQRIS;
+            renderOrders();
+          }
+        })
+        .getStaffDashboardData();
+    }
+
+    function filterStatus(status, btn) {
+      activeFilter = status;
+      document.querySelectorAll('.filter-btn-pill').forEach(b => {
+        b.classList.remove('btn-dark');
+        b.classList.add('btn-outline-secondary');
+      });
+      btn.classList.add('btn-dark');
+      btn.classList.remove('btn-outline-secondary');
+      renderOrders();
+    }
+
+    /**
+     * RENDER KARTU PESANAN
+     * Tombol "Proses Pesanan" SUDAH DIHAPUS dan DIGANTI TOMBOL "Bukti Pembayaran"
+     */
+    function renderOrders() {
+      const container = document.getElementById('ordersContainer');
+      const filtered = rawOrders.filter(o => activeFilter === 'Semua' ? true : o.status_pesanan.toLowerCase() === activeFilter.toLowerCase());
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-5 text-muted">Belum ada pesanan '${activeFilter}'.</div>`;
+        return;
+      }
+
+      container.innerHTML = '';
+      filtered.forEach(o => {
+        let statusBadge = o.status_pesanan === 'Baru' ? 'bg-danger' : 'bg-success';
+        let bayarBadge = o.status_pembayaran === 'Lunas' ? 
+          'badge bg-success-subtle text-success border border-success' : 
+          'badge bg-warning-subtle text-warning border border-warning';
+
+        let itemsHtml = '';
+        o.items.forEach(it => {
+          itemsHtml += `<div class="d-flex justify-content-between small py-1">
+            <span><strong>${it.jumlah}x</strong> ${it.nama_produk}</span>
+            <span>Rp ${Number(it.subtotal).toLocaleString('id-ID')}</span>
+          </div>`;
+        });
+
+        const card = document.createElement('div');
+        card.className = 'order-card';
+        card.innerHTML = `
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              <span class="badge ${statusBadge} rounded-pill me-1">${o.status_pesanan}</span>
+              <span class="${bayarBadge} rounded-pill">${o.metode_bayar} - ${o.status_pembayaran}</span>
+              <h5 class="fw-bold mt-2 mb-0">Meja ${o.no_meja} - ${o.nama_customer}</h5>
+              <small class="text-muted">${o.order_id} • ${o.timestamp}</small>
+            </div>
+            <div class="text-end">
+              <span class="fs-4 fw-bold text-dark">Rp ${Number(o.total_bayar).toLocaleString('id-ID')}</span>
+            </div>
+          </div>
+
+          <div class="bg-light p-3 rounded-3 my-2">
+            ${itemsHtml}
+            ${o.note && o.note !== '-' ? `<div class="mt-2 text-danger small"><i class="bi bi-info-circle me-1"></i><strong>Note:</strong> ${o.note}</div>` : ''}
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <!-- TOMBOL BUKTI PEMBAYARAN -->
+            <button class="btn btn-sm btn-info text-white rounded-pill fw-semibold" onclick="viewBuktiBayar('${o.order_id}', '${o.bukti_bayar_url}', '${o.metode_bayar}', '${o.nama_customer}', '${o.no_meja}')">
+              <i class="bi bi-receipt-cutoff me-1"></i> Bukti Pembayaran
+            </button>
+
+            <!-- TOMBOL VERIFIKASI LUNAS -->
+            ${o.status_pembayaran !== 'Lunas' ? `
+              <button class="btn btn-sm btn-outline-success rounded-pill fw-semibold" onclick="updateStatus('${o.order_id}', null, 'Lunas')">
+                <i class="bi bi-check-lg me-1"></i> Verifikasi Lunas
+              </button>
+            ` : ''}
+
+            <!-- TOMBOL SELESAIKAN PESANAN -->
+            ${o.status_pesanan !== 'Selesai' ? `
+              <button class="btn btn-sm btn-success rounded-pill fw-semibold" onclick="updateStatus('${o.order_id}', 'Selesai', null)">
+                <i class="bi bi-check2-all me-1"></i> Selesaikan Pesanan
+              </button>
+            ` : ''}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    /**
+     * BUKA MODAL FOTO BUKTI PEMBAYARAN
+     */
+    function viewBuktiBayar(orderId, buktiUrl, metode, nama, meja) {
+      const container = document.getElementById('buktiModalContent');
+      const hasPhoto = buktiUrl && buktiUrl !== '-' && buktiUrl.trim().length > 5;
+
+      if (hasPhoto) {
+        container.innerHTML = `
+          <div class="text-start bg-light p-2 rounded-3 mb-2 small">
+            <div><strong>Pesanan:</strong> ${orderId} (Meja ${meja} - ${nama})</div>
+            <div><strong>Metode:</strong> ${metode}</div>
+          </div>
+          <img src="${buktiUrl}" class="img-fluid rounded-3 mb-3" style="max-height: 420px; object-fit: contain;" alt="Bukti Pembayaran">
+          <div>
+            <a href="${buktiUrl}" target="_blank" class="btn btn-sm btn-outline-dark rounded-pill">
+              <i class="bi bi-box-arrow-up-right me-1"></i> Buka Foto Ukuran Penuh
+            </a>
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="py-4">
+            <i class="bi bi-info-circle text-warning fs-1"></i>
+            <h6 class="fw-bold mt-2">Tidak Ada Foto Bukti</h6>
+            <p class="text-muted small mb-0">Pesanan dari <strong>Meja ${meja} (${nama})</strong> menggunakan metode pembayaran <strong>${metode}</strong> dan tidak melampirkan foto bukti transfer.</p>
+          </div>
+        `;
+      }
+      new bootstrap.Modal(document.getElementById('buktiModal')).show();
+    }
+
+    function updateStatus(id, pesanan, bayar) {
+      google.script.run
+        .withSuccessHandler(function() { fetchOrdersData(); })
+        .updateOrderStatus(id, pesanan, bayar);
+    }
+
+    // ================= KELOLA MENU FUNCTIONS =================
+    function loadStaffMenus() {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) {
+            const tbody = document.getElementById('menuTableBody');
+            tbody.innerHTML = '';
+            res.data.forEach(m => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <img src="${m.foto_url}" class="rounded-3" style="width: 44px; height: 44px; object-fit: cover;">
+                    <div>
+                      <div class="fw-bold">${m.nama_produk}</div>
+                      <small class="text-muted">${m.id_menu}</small>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="badge bg-secondary">${m.kategori}</span></td>
+                <td>Rp ${Number(m.harga).toLocaleString('id-ID')}</td>
+                <td>
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" ${m.is_available ? 'checked' : ''} onchange="toggleMenu('${m.id_menu}', this.checked)">
+                    <label class="form-check-label small fw-semibold">${m.is_available ? 'Tersedia' : 'Kosong'}</label>
+                  </div>
+                </td>
+              `;
+              tbody.appendChild(tr);
+            });
+          }
+        })
+        .getAllMenusStaff();
+    }
+
+    function toggleMenu(id, status) {
+      google.script.run
+        .withSuccessHandler(function() { loadStaffMenus(); })
+        .toggleMenuStatus(id, status);
+    }
+
+    function openAddMenuModal() {
+      document.getElementById('formAddMenu').reset();
+      document.getElementById('newMenuPreviewBox').style.display = 'none';
+      newMenuPhotoBase64 = null;
+      new bootstrap.Modal(document.getElementById('addMenuModal')).show();
+    }
+
+    // Kompresi Foto Menu Baru Sebelum Upload ke Google Drive
+    function previewNewMenuImage(input) {
+      if (input.files && input.files[0]) {
+        const file = input.files[0];
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const img = new Image();
+          img.src = e.target.result;
+          img.onload = function() {
+            const canvas = document.createElement('canvas');
+            const MAX_WIDTH = 800;
+            let width = img.width;
+            let height = img.height;
+            if (width > MAX_WIDTH) {
+              height *= MAX_WIDTH / width;
+              width = MAX_WIDTH;
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            newMenuPhotoBase64 = canvas.toDataURL('image/jpeg', 0.85);
+            document.getElementById('newMenuPreviewImg').src = newMenuPhotoBase64;
+            document.getElementById('newMenuPreviewBox').style.display = 'block';
+          };
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function submitNewMenu(e) {
+      e.preventDefault();
+      const payload = {
+        nama_produk: document.getElementById('newMenuName').value.trim(),
+        kategori: document.getElementById('newMenuCat').value,
+        harga: document.getElementById('newMenuPrice').value,
+        foto_base64: newMenuPhotoBase64
+      };
+
+      const btn = document.getElementById('btnSaveMenu');
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>Mengunggah Foto ke Drive...`;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false;
+          btn.innerHTML = 'Simpan & Unggah Menu';
+          if (res.success) {
+            bootstrap.Modal.getInstance(document.getElementById('addMenuModal')).hide();
+            document.getElementById('formAddMenu').reset();
+            loadStaffMenus();
+          } else {
+            alert(res.message);
+          }
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          btn.innerHTML = 'Simpan & Unggah Menu';
+          alert('Error: ' + err);
+        })
+        .addNewMenu(payload);
+    }
+
+    // ================= REKAPAN PENJUALAN & UNDUH EXCEL/PDF =================
+    function toggleReportInput() {
+      const type = document.getElementById('reportTypeSelect').value;
+      document.getElementById('dailyInputCol').style.display = type === 'daily' ? 'block' : 'none';
+      document.getElementById('monthlyInputCol').style.display = type === 'monthly' ? 'block' : 'none';
+    }
+
+    function loadSalesReport() {
+      const type = document.getElementById('reportTypeSelect').value;
+      const val = type === 'daily' ? document.getElementById('reportDailyDate').value : document.getElementById('reportMonthlyDate').value;
+
+      if (!val) {
+        alert('Pilih tanggal/bulan terlebih dahulu!');
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) {
+            currentReportData = res.data;
+            const d = res.data;
+            document.getElementById('reportOmzet').innerText = 'Rp ' + Number(d.totalOmzet).toLocaleString('id-ID');
+            document.getElementById('reportCash').innerText = 'Rp ' + Number(d.totalCash).toLocaleString('id-ID');
+            document.getElementById('reportQRIS').innerText = 'Rp ' + Number(d.totalQRIS).toLocaleString('id-ID');
+
+            // Render Top Products
+            const topTbody = document.getElementById('topProductsTable');
+            topTbody.innerHTML = '';
+            if (d.topProducts.length === 0) {
+              topTbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted">Tidak ada transaksi pada periode ini.</td></tr>`;
+            } else {
+              d.topProducts.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                  <td class="fw-semibold">${p.nama}</td>
+                  <td class="text-center">${p.qty} porsi</td>
+                  <td class="text-end fw-bold">Rp ${Number(p.omzet).toLocaleString('id-ID')}</td>
+                `;
+                topTbody.appendChild(tr);
+              });
+            }
+
+            // Render Orders Table
+            const ordTbody = document.getElementById('reportOrdersTable');
+            ordTbody.innerHTML = '';
+            if (d.orders.length === 0) {
+              ordTbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">Tidak ada data transaksi.</td></tr>`;
+            } else {
+              d.orders.forEach(o => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                  <td><small class="fw-bold">${o.order_id}</small></td>
+                  <td><small>${o.timestamp}</small></td>
+                  <td>Meja ${o.no_meja} (${o.nama_customer})</td>
+                  <td><span class="badge bg-secondary">${o.metode_bayar}</span></td>
+                  <td><span class="badge ${o.status_pembayaran === 'Lunas' ? 'bg-success' : 'bg-warning'}">${o.status_pembayaran}</span></td>
+                  <td class="text-end fw-bold">Rp ${Number(o.total_bayar).toLocaleString('id-ID')}</td>
+                `;
+                ordTbody.appendChild(tr);
+              });
+            }
+          }
+        })
+        .getSalesReport(type, val);
+    }
+
+    /**
+     * FITUR UNDUH EXCEL (.xlsx)
+     */
+    function downloadExcelReport() {
+      if (!currentReportData) {
+        alert('Tampilkan data rekapan terlebih dahulu sebelum mengunduh!');
+        return;
+      }
+
+      const d = currentReportData;
+      const wb = XLSX.utils.book_new();
+
+      // Sheet 1: Ringkasan
+      const summaryData = [
+        ["PALACE WARKOP - REKAPAN KEUANGAN"],
+        ["Periode", d.filterValue + " (" + d.filterType + ")"],
+        [""],
+        ["Kategori", "Total"],
+        ["Total Transaksi", d.totalTransaksi],
+        ["Total Omzet Lunas", d.totalOmzet],
+        ["Omzet Tunai (Cash)", d.totalCash],
+        ["Omzet QRIS", d.totalQRIS]
+      ];
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+      XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan");
+
+      // Sheet 2: Produk Terlaris
+      const productHeader = [["Nama Menu", "Jumlah Terjual (Qty)", "Total Omzet (Rp)"]];
+      const productRows = d.topProducts.map(p => [p.nama, p.qty, p.omzet]);
+      const wsProducts = XLSX.utils.aoa_to_sheet(productHeader.concat(productRows));
+      XLSX.utils.book_append_sheet(wb, wsProducts, "Menu Terlaris");
+
+      // Sheet 3: Rincian Transaksi
+      const orderHeader = [["ID Pesanan", "Tanggal", "Nama Customer", "No Meja", "Metode Bayar", "Status Pembayaran", "Total Bayar"]];
+      const orderRows = d.orders.map(o => [o.order_id, o.timestamp, o.nama_customer, o.no_meja, o.metode_bayar, o.status_pembayaran, o.total_bayar]);
+      const wsOrders = XLSX.utils.aoa_to_sheet(orderHeader.concat(orderRows));
+      XLSX.utils.book_append_sheet(wb, wsOrders, "Daftar Transaksi");
+
+      const filename = `Laporan_PalaceWarkop_${d.filterValue}.xlsx`;
+      XLSX.writeFile(wb, filename);
+    }
+
+    /**
+     * FITUR UNDUH PDF
+     */
+    function downloadPDFReport() {
+      if (!currentReportData) {
+        alert('Tampilkan data rekapan terlebih dahulu sebelum mengunduh!');
+        return;
+      }
+
+      const d = currentReportData;
+      const element = document.getElementById('printableReportArea');
+
+      const opt = {
+        margin:       10,
+        filename:     `Laporan_PalaceWarkop_${d.filterValue}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2 },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      html2pdf().set(opt).from(element).save();
+    }
+  </script>
+</body>
+</html>
